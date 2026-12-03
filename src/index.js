@@ -58,6 +58,7 @@ const defaultBrowserState = {
 	adminBypass: false,
 	sharedLinks: [],
 	sharedLinksHistory: [],
+	wordleAnswers: [],
 	announcement: "",
 	announcementId: "",
 	announcementDismissible: true,
@@ -172,6 +173,39 @@ async function kvCommand(command, ...args) {
 		throw new Error("KV response did not include a result.");
 	}
 	return payload.result;
+}
+
+function normalizeWordleAnswers(answers) {
+	if (!Array.isArray(answers)) {
+		throw new Error("Provide a list of dated Wordle answers.");
+	}
+	const dates = new Set();
+	const normalized = answers.map((answer) => {
+		if (
+			!answer ||
+			typeof answer.date !== "string" ||
+			!/^\d{4}-\d{2}-\d{2}$/.test(answer.date) ||
+			typeof answer.word !== "string" ||
+			!/^[a-z]{5}$/i.test(answer.word)
+		) {
+			throw new Error(
+				"Each Wordle answer needs a valid YYYY-MM-DD date and a five-letter word."
+			);
+		}
+		const parsedDate = new Date(`${answer.date}T00:00:00.000Z`);
+		if (
+			!Number.isFinite(parsedDate.getTime()) ||
+			parsedDate.toISOString().slice(0, 10) !== answer.date
+		) {
+			throw new Error("Each Wordle answer date must be a real calendar date.");
+		}
+		if (dates.has(answer.date)) {
+			throw new Error("Only one Wordle answer can be scheduled per date.");
+		}
+		dates.add(answer.date);
+		return { date: answer.date, word: answer.word.toUpperCase() };
+	});
+	return normalized.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 function normalizeBrowserState(state) {
@@ -300,9 +334,14 @@ function normalizeBrowserState(state) {
 			}
 		}
 	}
+	const wordleAnswers =
+		state.wordleAnswers === undefined
+			? []
+			: normalizeWordleAnswers(state.wordleAnswers);
 	return {
 		...defaultBrowserState,
 		...state,
+		wordleAnswers,
 	};
 }
 
@@ -447,6 +486,7 @@ async function sendBrowserState(request, reply) {
 			blockedUntil: state.blockedUntil,
 			isAdmin,
 			sharedLinks: state.sharedLinks,
+			wordleAnswers: state.wordleAnswers,
 			announcement,
 			announcementId: announcement
 				? state.announcementId || state.announcement
@@ -513,6 +553,7 @@ fastify.get("/api/admin/state", async (request, reply) => {
 			adminBypass: state.adminBypass,
 			sharedLinks: state.sharedLinks,
 			sharedLinksHistory: state.sharedLinksHistory,
+			wordleAnswers: state.wordleAnswers,
 			announcement: state.announcement,
 			announcementDismissible: state.announcementDismissible,
 			announcementExpiresAt: state.announcementExpiresAt,
@@ -621,6 +662,24 @@ fastify.post("/api/admin/links", async (request, reply) => {
 		});
 		await saveBrowserState(state);
 		return reply.send({ sharedLinks: state.sharedLinks });
+	} catch (error) {
+		request.log.error(error);
+		return reply.code(503).send({ error: error.message });
+	}
+});
+
+fastify.post("/api/admin/wordle-answers", async (request, reply) => {
+	if (!getAdminSession(request))
+		return reply.code(401).send({ error: "Admin sign-in required." });
+	let wordleAnswers;
+	try {
+		wordleAnswers = normalizeWordleAnswers(request.body?.answers);
+	} catch (error) {
+		return reply.code(400).send({ error: error.message });
+	}
+	try {
+		const state = await updateBrowserState({ wordleAnswers });
+		return reply.send({ wordleAnswers: state.wordleAnswers });
 	} catch (error) {
 		request.log.error(error);
 		return reply.code(503).send({ error: error.message });

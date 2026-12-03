@@ -118,6 +118,63 @@ test("GeForce NOW and TikTok quick links stay inside the proxy", async ({
 	}
 });
 
+test("startup screen stays visible for at least 1.3 seconds", async ({
+	page,
+}) => {
+	await useReturningUserSettings(page);
+	await page.addInitScript(() => {
+		window.classroomPageStart = performance.now();
+	});
+	await page.goto(baseUrl);
+	await expect(page.locator("#startup-screen")).toBeHidden();
+	const elapsed = await page.evaluate(
+		() => performance.now() - window.classroomPageStart
+	);
+	expect(elapsed).toBeGreaterThanOrEqual(1300);
+});
+
+test("admin schedules upcoming Wordle answers and hides expired dates", async ({
+	page,
+}) => {
+	await useReturningUserSettings(page);
+	await page.goto(`${baseUrl}/?admin=1`);
+	await page.locator("#admin-password").fill(password);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.locator('[aria-labelledby="wordle-answers-heading"] summary').click();
+
+	const dates = await page.evaluate(() => {
+		const key = (date) => {
+			const month = String(date.getMonth() + 1).padStart(2, "0");
+			const day = String(date.getDate()).padStart(2, "0");
+			return `${date.getFullYear()}-${month}-${day}`;
+		};
+		const past = new Date();
+		past.setDate(past.getDate() - 1);
+		const future = new Date();
+		future.setDate(future.getDate() + 1);
+		return { past: key(past), future: key(future) };
+	});
+	const answers = page.locator("#admin-wordle-answers");
+	await answers.fill(`${dates.past} | CRANE\n${dates.future} | STONE`);
+	await page.getByRole("button", { name: "Save answers" }).click();
+	await expect(page.locator("#admin-message")).toContainText(
+		"Upcoming Wordle answers saved"
+	);
+	await expect(page.locator(".upcoming-answer-card")).toHaveCount(1);
+	await expect(page.locator(".upcoming-answer-card")).toContainText("STONE");
+	await expect(page.locator("#upcoming-answers")).not.toContainText("CRANE");
+
+	await answers.fill(`${dates.future} | CRANE\n${dates.future} | STONE`);
+	await page.getByRole("button", { name: "Save answers" }).click();
+	await expect(page.locator("#admin-message")).toContainText(
+		"Only one Wordle answer can be scheduled per date."
+	);
+
+	await answers.fill("");
+	await page.getByRole("button", { name: "Save answers" }).click();
+	await expect(page.locator("#upcoming-answers")).toBeHidden();
+});
+
 test("games page loads and filters the GameDistribution catalog", async ({
 	page,
 }) => {

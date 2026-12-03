@@ -62,6 +62,8 @@ const prefersReducedMotion = window.matchMedia(
 const gameGrid = document.getElementById("game-grid");
 const progress = document.getElementById("browser-progress");
 const quickLinks = document.getElementById("quick-links");
+const upcomingAnswersSection = document.getElementById("upcoming-answers");
+const upcomingAnswersList = document.getElementById("upcoming-answers-list");
 const startupScreen = document.getElementById("startup-screen");
 const testingOverlay = document.getElementById("testing-overlay");
 const testingOverlayClose = document.getElementById("testing-overlay-close");
@@ -86,6 +88,8 @@ let currentAnnouncementId = "";
 let announcementDismissible = true;
 let announcementAutoDismissTimer = null;
 let announcementPreviewing = false;
+let upcomingAnswers = [];
+let upcomingAnswersRefreshTimer = null;
 let seenAnnouncementId = (() => {
 	try {
 		return localStorage.getItem("classroom-seen-announcement") || "";
@@ -1554,6 +1558,11 @@ async function refreshAdminPanel() {
 		document.getElementById("announcement-auto-dismiss").value = String(
 			result.announcementAutoDismissSeconds || 0
 		);
+		document.getElementById("admin-wordle-answers").value = (
+			Array.isArray(result.wordleAnswers) ? result.wordleAnswers : []
+		)
+			.map((answer) => `${answer.date} | ${answer.word}`)
+			.join("\n");
 		updateAdminStatus(result, links);
 		message.textContent = "Administrator access verified.";
 	} catch (err) {
@@ -1929,6 +1938,68 @@ function syncAnnouncement(state, blocked) {
 	}
 }
 
+function localDateKey(date = new Date()) {
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, "0");
+	const day = String(date.getDate()).padStart(2, "0");
+	return `${year}-${month}-${day}`;
+}
+
+function isValidDateKey(value) {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	const date = new Date(`${value}T00:00:00.000Z`);
+	return (
+		Number.isFinite(date.getTime()) &&
+		date.toISOString().slice(0, 10) === value
+	);
+}
+
+function renderUpcomingAnswers() {
+	const today = localDateKey();
+	const answers = upcomingAnswers
+		.filter(
+			(answer) =>
+				answer &&
+				typeof answer.date === "string" &&
+				isValidDateKey(answer.date) &&
+				answer.date >= today &&
+				typeof answer.word === "string" &&
+				/^[a-z]{5}$/i.test(answer.word)
+		)
+		.sort((a, b) => a.date.localeCompare(b.date));
+	upcomingAnswersList.replaceChildren();
+	for (const answer of answers) {
+		const card = document.createElement("article");
+		card.className = "upcoming-answer-card";
+		card.setAttribute("role", "listitem");
+		const date = document.createElement("time");
+		date.className = "upcoming-answer-date";
+		date.dateTime = answer.date;
+		date.textContent = new Intl.DateTimeFormat(undefined, {
+			month: "short",
+			day: "numeric",
+			year: "numeric",
+			timeZone: "UTC",
+		}).format(new Date(`${answer.date}T00:00:00.000Z`));
+		const word = document.createElement("strong");
+		word.className = "upcoming-answer-word";
+		word.textContent = answer.word.toUpperCase();
+		card.append(date, word);
+		upcomingAnswersList.append(card);
+	}
+	upcomingAnswersSection.hidden = answers.length === 0;
+}
+
+function scheduleUpcomingAnswersRefresh() {
+	window.clearTimeout(upcomingAnswersRefreshTimer);
+	const nextDay = new Date();
+	nextDay.setHours(24, 0, 0, 100);
+	upcomingAnswersRefreshTimer = window.setTimeout(() => {
+		renderUpcomingAnswers();
+		scheduleUpcomingAnswersRefresh();
+	}, nextDay.getTime() - Date.now());
+}
+
 async function refreshBlockedState() {
 	try {
 		const response = await fetchWithTimeout(
@@ -1958,6 +2029,15 @@ async function refreshBlockedState() {
 			sharedLinks = incomingSharedLinks;
 			renderedSharedLinks = sharedLinksState;
 			renderQuickLinks();
+		}
+		const incomingWordleAnswers = Array.isArray(state.wordleAnswers)
+			? state.wordleAnswers
+			: [];
+		if (
+			JSON.stringify(incomingWordleAnswers) !== JSON.stringify(upcomingAnswers)
+		) {
+			upcomingAnswers = incomingWordleAnswers;
+			renderUpcomingAnswers();
 		}
 		document.documentElement.toggleAttribute("data-blocked-at-start", blocked);
 		if (blocked) {
@@ -3600,6 +3680,38 @@ document
 		document.getElementById("admin-announcement-form").requestSubmit();
 	});
 document
+	.getElementById("admin-wordle-answers-form")
+	.addEventListener("submit", async (event) => {
+		event.preventDefault();
+		const input = document.getElementById("admin-wordle-answers");
+		try {
+			const answers = input.value
+				.split(/\r?\n/)
+				.map((line, index) => {
+					if (!line.trim()) return null;
+					const parts = line.split("|").map((part) => part.trim());
+					if (parts.length !== 2 || !parts[0] || !parts[1]) {
+						throw new Error(
+							`Line ${index + 1} must use YYYY-MM-DD | WORD format.`
+						);
+					}
+					return { date: parts[0], word: parts[1] };
+				})
+				.filter(Boolean);
+			const result = await adminRequest("/api/admin/wordle-answers", {
+				method: "POST",
+				body: JSON.stringify({ answers }),
+			});
+			input.value = result.wordleAnswers
+				.map((answer) => `${answer.date} | ${answer.word}`)
+				.join("\n");
+			await refreshBlockedState();
+			showAdminMessage("Upcoming Wordle answers saved.");
+		} catch (err) {
+			showAdminMessage(err.message, true);
+		}
+	});
+document
 	.getElementById("admin-shared-links")
 	.addEventListener("input", updateSharedLinksCount);
 document
@@ -3790,8 +3902,9 @@ document.addEventListener("keydown", (event) => {
 });
 
 renderQuickLinks();
+scheduleUpcomingAnswersRefresh();
 createTab();
-void restoreSavedThemeVideo();
+const themeVideoReady = restoreSavedThemeVideo();
 if (
 	hasUserTheme &&
 	new URLSearchParams(location.search).get("admin") === "1"
@@ -3800,7 +3913,30 @@ if (
 }
 
 async function finishStartup() {
-	const blocked = await refreshBlockedState();
+	const minimumLoadingTime = new Promise((resolve) => {
+		window.setTimeout(resolve, 1300 + Math.random() * 1200);
+	});
+	let blocked;
+	try {
+		[blocked] = await Promise.all([
+			refreshBlockedState(),
+			themeVideoReady,
+			document.fonts.ready,
+			startupScreen.querySelector("img").decode(),
+			document.querySelector(".home-brand img").decode(),
+			window.CLASSROOM_SCRAMJET_RUNTIME_READY,
+			minimumLoadingTime,
+		]);
+	} catch (error) {
+		startupScreen.hidden = true;
+		showError(
+			"Unable to load browser components.",
+			error instanceof Error ? error.message : String(error),
+			getErrorLog(error),
+			"Startup"
+		);
+		return;
+	}
 	if (blocked) {
 		startupScreen.hidden = true;
 		return;

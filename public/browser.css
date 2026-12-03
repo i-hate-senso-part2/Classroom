@@ -1,3 +1,11 @@
+@font-face {
+	font-family: "Brutalized";
+	src: url("font/brutalized.otf") format("opentype");
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+}
+
 :root {
 	color-scheme: dark;
 	font-family: "Inter", "Segoe UI", sans-serif;
@@ -913,16 +921,13 @@ textarea:focus-visible {
 	align-items: center;
 	gap: 12px;
 	margin: 0 0 28px 2px;
+	font-family: "Manrope", "Inter", "Segoe UI", sans-serif;
 }
 .home-brand img {
 	width: 46px;
 	height: 46px;
 	flex: 0 0 46px;
 	object-fit: contain;
-	padding: 6px;
-	border: 1px solid var(--home-card-border);
-	border-radius: 12px;
-	background: var(--chrome);
 }
 .home-kicker {
 	display: block;
@@ -930,6 +935,9 @@ textarea:focus-visible {
 	font-size: 0.76rem;
 	font-weight: 700;
 	letter-spacing: 0.13em;
+}
+.home-brand .home-kicker {
+	font-weight: 800;
 }
 .home-edition {
 	display: block;
@@ -950,6 +958,21 @@ textarea:focus-visible {
 	margin: 15px 0 27px;
 	color: var(--home-muted);
 	font-size: 1.05rem;
+}
+.brutalized-word {
+	width: fit-content;
+	background:
+		linear-gradient(180deg, #ffc0b8 0%, #ff8178 48%, #ee4b4d 100%);
+	background-clip: text;
+	-webkit-background-clip: text;
+	-webkit-text-fill-color: transparent;
+	filter: drop-shadow(0 0 7px rgb(255 73 74 / 65%));
+	font-family: "Brutalized", sans-serif;
+	font-size: clamp(2rem, 3.5vw, 2.6rem);
+	font-weight: 400;
+	letter-spacing: 0.01em;
+	line-height: 1;
+	text-transform: uppercase;
 }
 .home-search {
 	height: 62px;
@@ -1125,12 +1148,11 @@ textarea:focus-visible {
 	display: grid;
 	place-items: center;
 	border-radius: 8px;
-	background: var(--home-icon);
+	background: transparent;
 	color: var(--accent);
-	transition: background 180ms ease;
 }
 .quick-link:hover .quick-link-mark {
-	background: color-mix(in srgb, var(--accent-warm) 35%, var(--home-icon));
+	background: transparent;
 }
 .quick-link-mark img {
 	width: 28px;
@@ -1147,6 +1169,56 @@ textarea:focus-visible {
 	font-weight: 600;
 }
 
+.upcoming-answers {
+	width: min(1120px, 100%);
+	min-width: 0;
+	margin: 24px auto 0;
+}
+.upcoming-answers[hidden] {
+	display: none;
+}
+.upcoming-answers-heading {
+	margin: 0 0 10px;
+	color: var(--home-muted);
+	font-family: "Manrope", "Inter", "Segoe UI", sans-serif;
+	font-size: 0.76rem;
+	font-weight: 700;
+	letter-spacing: 0.13em;
+	text-transform: uppercase;
+}
+.upcoming-answers-list {
+	display: flex;
+	gap: 12px;
+	overflow-x: auto;
+	padding: 2px 2px 10px;
+	overscroll-behavior-x: contain;
+	scroll-snap-type: x mandatory;
+}
+.upcoming-answer-card {
+	min-height: 100px;
+	flex: 0 0 145px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 14px;
+	border: 1px solid var(--home-card-border);
+	border-radius: 14px;
+	background: var(--home-card);
+	scroll-snap-align: start;
+}
+.upcoming-answer-date {
+	color: var(--home-muted);
+	font-size: 0.78rem;
+	font-weight: 600;
+}
+.upcoming-answer-word {
+	color: var(--home-title);
+	font-family: "Manrope", "Inter", "Segoe UI", sans-serif;
+	font-size: 1.1rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+}
 .home-footer {
 	position: relative;
 	z-index: 2;
@@ -2034,10 +2106,6 @@ textarea:focus-visible {
 	width: 54px;
 	height: 54px;
 	margin-bottom: 12px;
-	padding: 7px;
-	border: 1px solid var(--home-card-border);
-	border-radius: 15px;
-	background: var(--home-card);
 	object-fit: contain;
 }
 .startup-content p {

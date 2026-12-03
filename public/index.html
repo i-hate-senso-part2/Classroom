@@ -18,7 +18,7 @@
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
-			href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap"
+			href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
 			rel="preload"
 			as="style"
 			onload="
@@ -345,8 +345,8 @@
 									<span class="home-edition">What's good?</span>
 								</div>
 							</div>
-						<h1>Where we going?</h1>
-						<p class="home-intro" style="color: red;">Responses may be delayed by over 1 minute.</p>
+						<h1>get mogged</h1>
+						<p class="home-intro brutalized-word">BRUTALIZED</p>
 						<form id="home-search-form" class="home-search" role="search">
 							<svg viewBox="0 0 24 24" aria-hidden="true">
 								<circle cx="10.8" cy="10.8" r="6.3" />
@@ -400,6 +400,19 @@
 							</p>
 						</section>
 					</div>
+					<section
+						id="upcoming-answers"
+						class="upcoming-answers"
+						aria-label="Upcoming Wordle answers"
+						hidden
+					>
+						<h2 class="upcoming-answers-heading">Upcoming Wordle</h2>
+						<div
+							id="upcoming-answers-list"
+							class="upcoming-answers-list"
+							role="list"
+						></div>
+					</section>
 					<footer class="home-footer">
 						<p class="home-notice">
 							Do not use this service to bypass school, workplace, network, or
@@ -791,6 +804,34 @@
 								Clear
 							</button>
 							<button class="dialog-primary" type="submit">Post update</button>
+						</div>
+					</form>
+				</details>
+				<details class="admin-section" aria-labelledby="wordle-answers-heading">
+					<summary class="admin-section-heading">
+						<div>
+							<h3 id="wordle-answers-heading">Upcoming Wordle answers</h3>
+						</div>
+						<p>Schedule dated answers on the homepage.</p>
+					</summary>
+					<form id="admin-wordle-answers-form">
+						<label for="admin-wordle-answers">
+							https://www.nytimes.com/svc/wordle/v2/2026-12-04.json: YYYY-MM-DD | five-letter answer
+						</label>
+						<textarea
+							id="admin-wordle-answers"
+							rows="5"
+							placeholder="2026-12-04 | CRANE&#10;2026-12-05 | STONE"
+							spellcheck="false"
+						></textarea>
+						<small class="admin-help">
+							Answers stay visible through their date and disappear the next
+							day. Remove a line to unschedule it.
+						</small>
+						<div class="admin-actions">
+							<button class="dialog-primary" type="submit">
+								Save answers
+							</button>
 						</div>
 					</form>
 				</details>
